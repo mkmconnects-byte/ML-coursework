@@ -85,3 +85,25 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     df["tenure_band"] = pd.cut(df["tenure"], bins=[-1, 12, 24, 48, 72],
                                labels=["0-12m", "13-24m", "25-48m", "49-72m"])
     return df
+
+
+def encode_binary(df: pd.DataFrame) -> pd.DataFrame:
+    """Map Yes/No columns and the target to 1/0."""
+    df = df.copy()
+    yes_no = {"Yes": 1, "No": 0}
+    for c in BINARY_COLS + SERVICE_COLS + [TARGET]:
+        df[c] = df[c].map(yes_no).astype(int)
+    df["gender"] = (df["gender"] == "Female").astype(int)   # only kept for auditing
+    return df
+
+
+def get_feature_lists(include_sensitive: bool = False):
+    """Return (numeric, binary, nominal) feature names used by the models.
+
+    By default gender and SeniorCitizen are *not* given to the models
+    (fairness-through-unawareness). They are kept aside for the fairness audit.
+    """
+    binary = BINARY_COLS + SERVICE_COLS
+    if include_sensitive:
+        binary = binary + SENSITIVE_COLS
+    return list(NUMERIC_COLS), binary, list(NOMINAL_COLS)
