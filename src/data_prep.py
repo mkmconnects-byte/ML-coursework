@@ -67,3 +67,21 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     assert (df["MonthlyCharges"] > 0).all()
     assert df["tenure"].between(0, 72).all()
     return df
+
+
+def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Create new features from existing ones (lecture: 'create new features')."""
+    df = df.copy()
+    addons = ["OnlineSecurity", "OnlineBackup", "DeviceProtection", "TechSupport",
+              "StreamingTV", "StreamingMovies"]
+    # how many optional services a customer pays for (engagement / stickiness)
+    df["num_addon_services"] = (df[addons] == "Yes").sum(axis=1)
+    # average amount actually billed per month over the customer lifetime
+    # (tenure 0 -> use the current monthly charge)
+    df["avg_monthly_spend"] = np.where(df["tenure"] > 0,
+                                       df["TotalCharges"] / df["tenure"].replace(0, 1),
+                                       df["MonthlyCharges"])
+    # tenure bands, only used for EDA charts (not a model input)
+    df["tenure_band"] = pd.cut(df["tenure"], bins=[-1, 12, 24, 48, 72],
+                               labels=["0-12m", "13-24m", "25-48m", "49-72m"])
+    return df
