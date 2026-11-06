@@ -1,9 +1,19 @@
 """
 data_prep.py
 Loading, cleaning and feature engineering for the Telco Customer Churn data.
+Steps follow the data-cleaning process from the Week 02 lecture:
+  1. remove duplicate / irrelevant observations
+  2. fix structural errors
+  3. check outliers
+  4. handle missing data
+  5. validate
+followed by feature engineering, encoding and the train/test split.
 """
 import numpy as np
 import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from config import (BINARY_COLS, DATA_PATH, ID_COL, NOMINAL_COLS, NUMERIC_COLS,
                     RANDOM_STATE, SENSITIVE_COLS, SERVICE_COLS, TARGET, TEST_SIZE)
@@ -107,3 +117,34 @@ def get_feature_lists(include_sensitive: bool = False):
     if include_sensitive:
         binary = binary + SENSITIVE_COLS
     return list(NUMERIC_COLS), binary, list(NOMINAL_COLS)
+
+
+def build_preprocessor(scale: bool = True, include_sensitive: bool = False) -> ColumnTransformer:
+    """ColumnTransformer that is fitted only on training folds (no leakage).
+
+    scale=True  -> z-score standardisation of numeric features (KNN, LR)
+    scale=False -> numeric features passed through (Random Forest is
+                   scale invariant because it splits on thresholds)
+    """
+    numeric, binary, nominal = get_feature_lists(include_sensitive)
+    num_step = StandardScaler() if scale else "passthrough"
+    return ColumnTransformer(
+        transformers=[
+            ("num", num_step, numeric),
+            ("bin", "passthrough", binary),
+            # drop='first' avoids the dummy-variable trap (multicollinearity)
+            ("nom", OneHotEncoder(drop="first", handle_unknown="ignore"), nominal),
+        ],
+        verbose_feature_names_out=False,
+    )
+
+
+def prepare_dataset():
+    """Full corpus-preparation pipeline. Returns X_train, X_test, y_train, y_test, df."""
+    raw = load_raw()
+    df = encode_binary(engineer_features(clean(raw)))
+    X = df.drop(columns=[TARGET, "tenure_band"])
+    y = df[TARGET]
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=TEST_SIZE, stratify=y, random_state=RANDOM_STATE)
+    return X_train, X_test, y_train, y_test, df
