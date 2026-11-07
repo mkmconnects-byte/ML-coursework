@@ -78,3 +78,16 @@ def plot_tenure_contract(df):
     axes[1].set_title("Tenure vs MonthlyCharges (sample of 2,500)")
     fig.suptitle("Interaction of tenure, contract and price", y=1.03)
     _save(fig, "04_tenure_contract.png")
+
+
+def plot_correlation(df_enc):
+    cols = ["tenure", "MonthlyCharges", "TotalCharges", "num_addon_services",
+            "avg_monthly_spend", "SeniorCitizen", "Partner", "Dependents",
+            "PaperlessBilling", "OnlineSecurity", "TechSupport", TARGET]
+    corr = df_enc[cols].corr()
+    fig, ax = plt.subplots(figsize=(10, 8))
+    sns.heatmap(corr, annot=True, fmt=".2f", cmap="coolwarm", center=0, ax=ax,
+                mask=np.triu(np.ones_like(corr, dtype=bool), k=1))
+    ax.set_title("Pearson correlation matrix (encoded features)")
+    _save(fig, "05_correlation.png")
+    return corr
