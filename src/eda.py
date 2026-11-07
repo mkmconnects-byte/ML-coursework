@@ -1,15 +1,24 @@
 """
 eda.py
 Task 1 - Exploratory Data Analysis and visualisation.
+Every figure is saved to outputs/figures and the key numbers are written
+to outputs/results/eda_summary.json so they can be quoted in the report.
 """
+import json
+
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import seaborn as sns
+from scipy.stats import chi2_contingency, mannwhitneyu
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
 
-from config import FIG_DIR, TARGET
-from data_prep import clean, engineer_features, load_raw
+from config import FIG_DIR, RESULTS_DIR, TARGET
+from data_prep import (clean, data_quality_report, encode_binary, engineer_features,
+                       iqr_outlier_counts, load_raw)
 
 sns.set_theme(style="whitegrid", palette="Set2")
 CHURN_COLORS = {"No": "#4C72B0", "Yes": "#DD8452"}
@@ -95,10 +104,6 @@ def plot_correlation(df_enc):
 
 def plot_pca(df_enc):
     """2-D PCA projection (Week 02 lecture) to see how separable the classes are."""
-    from sklearn.decomposition import PCA
-    from sklearn.preprocessing import StandardScaler
-    import numpy as np
-
     X = pd.get_dummies(df_enc.drop(columns=[TARGET, "tenure_band"]), drop_first=True).astype(float)
     Xs = StandardScaler().fit_transform(X)
     pca = PCA().fit(Xs)
@@ -117,3 +122,63 @@ def plot_pca(df_enc):
     fig.suptitle("PCA of the encoded feature space", y=1.03)
     _save(fig, "06_pca.png")
     return int(np.argmax(cum >= 0.95) + 1), X.shape[1], pca.explained_variance_ratio_[:2].tolist()
+
+
+def statistical_tests(df):
+    """Chi-square for categoricals and Mann-Whitney U for numerics vs churn."""
+    rows = []
+    cat_cols = ["gender", "SeniorCitizen", "Partner", "Dependents", "PhoneService",
+                "MultipleLines", "InternetService", "OnlineSecurity", "OnlineBackup",
+                "DeviceProtection", "TechSupport", "StreamingTV", "StreamingMovies",
+                "Contract", "PaperlessBilling", "PaymentMethod"]
+    for c in cat_cols:
+        chi2, p, _, _ = chi2_contingency(pd.crosstab(df[c], df[TARGET]))
+        rows.append({"feature": c, "test": "chi-square", "statistic": round(chi2, 2), "p_value": p})
+    for c in ["tenure", "MonthlyCharges", "TotalCharges"]:
+        u, p = mannwhitneyu(df.loc[df[TARGET] == "Yes", c], df.loc[df[TARGET] == "No", c])
+        rows.append({"feature": c, "test": "Mann-Whitney U", "statistic": round(u, 1), "p_value": p})
+    out = pd.DataFrame(rows).sort_values("p_value")
+    out["significant_0.05"] = out["p_value"] < 0.05
+    return out
+
+
+def run_eda():
+    raw = load_raw()
+    quality = data_quality_report(raw)
+    df = engineer_features(clean(raw))          # readable labels for charts
+    df_enc = encode_binary(df)                  # numeric version for correlation / PCA
+
+    plot_class_balance(df)
+    plot_numeric_distributions(df)
+    plot_categorical_churn_rates(df)
+    plot_tenure_contract(df)
+    corr = plot_correlation(df_enc)
+    n95, n_feat, pc_var = plot_pca(df_enc)
+    tests = statistical_tests(df)
+    tests.to_csv(RESULTS_DIR / "eda_statistical_tests.csv", index=False)
+
+    churn_by = lambda c: df.groupby(c, observed=True)[TARGET].apply(lambda s: round((s == "Yes").mean(), 4)).to_dict()
+    summary = {
+        "data_quality": quality,
+        "iqr_outliers": iqr_outlier_counts(df, ["tenure", "MonthlyCharges", "TotalCharges"]).to_dict(),
+        "numeric_describe": df[["tenure", "MonthlyCharges", "TotalCharges"]].describe().round(2).to_dict(),
+        "median_by_churn": df.groupby(TARGET)[["tenure", "MonthlyCharges", "TotalCharges"]].median().to_dict(),
+        "churn_rate_by": {c: churn_by(c) for c in ["Contract", "InternetService", "PaymentMethod",
+                                                    "PaperlessBilling", "TechSupport", "OnlineSecurity",
+                                                    "SeniorCitizen", "gender", "Partner", "Dependents",
+                                                    "tenure_band", "num_addon_services"]},
+        "corr_with_target": corr[TARGET].drop(TARGET).round(3).to_dict(),
+        "corr_tenure_totalcharges": round(float(corr.loc["tenure", "TotalCharges"]), 3),
+        "pca_components_for_95pct": n95,
+        "pca_total_features": n_feat,
+        "pca_first_two_var": [round(v, 3) for v in pc_var],
+        "gender_chi2_p": float(tests.set_index("feature").loc["gender", "p_value"]),
+    }
+    with open(RESULTS_DIR / "eda_summary.json", "w") as f:
+        json.dump(summary, f, indent=2, default=str)
+    print("EDA finished - figures saved to", FIG_DIR)
+    return summary
+
+
+if __name__ == "__main__":
+    run_eda()
