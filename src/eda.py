@@ -44,3 +44,37 @@ def plot_numeric_distributions(df):
         axes[1, i].set_title(f"{c} boxplot by churn")
     fig.suptitle("Numeric features vs churn", y=1.02)
     _save(fig, "02_numeric_distributions.png")
+
+
+def plot_categorical_churn_rates(df):
+    cols = ["Contract", "InternetService", "PaymentMethod", "PaperlessBilling",
+            "TechSupport", "OnlineSecurity", "SeniorCitizen", "Partner",
+            "Dependents", "gender"]
+    fig, axes = plt.subplots(2, 5, figsize=(22, 8))
+    overall = (df[TARGET] == "Yes").mean()
+    for ax, c in zip(axes.ravel(), cols):
+        rate = df.groupby(c, observed=True)[TARGET].apply(lambda s: (s == "Yes").mean()).sort_values()
+        ax.barh(rate.index.astype(str), rate.values, color="#DD8452")
+        ax.axvline(overall, ls="--", color="grey", label=f"overall {overall:.1%}")
+        for y, v in enumerate(rate.values):
+            ax.text(v + 0.005, y, f"{v:.0%}", va="center", fontsize=9)
+        ax.set_title(c)
+        ax.set_xlim(0, 0.6)
+        ax.set_xlabel("churn rate")
+    axes[0, 0].legend(loc="lower right", fontsize=8)
+    fig.suptitle("Churn rate per category", y=1.01, fontsize=14)
+    _save(fig, "03_categorical_churn_rates.png")
+
+
+def plot_tenure_contract(df):
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
+    rate = (df.groupby(["tenure_band", "Contract"], observed=True)[TARGET]
+              .apply(lambda s: (s == "Yes").mean()).unstack())
+    rate.plot(kind="bar", ax=axes[0], rot=0)
+    axes[0].set_title("Churn rate by tenure band and contract")
+    axes[0].set_ylabel("churn rate")
+    sns.scatterplot(data=df.sample(2500, random_state=1), x="tenure", y="MonthlyCharges",
+                    hue=TARGET, palette=CHURN_COLORS, alpha=0.6, s=18, ax=axes[1])
+    axes[1].set_title("Tenure vs MonthlyCharges (sample of 2,500)")
+    fig.suptitle("Interaction of tenure, contract and price", y=1.03)
+    _save(fig, "04_tenure_contract.png")
