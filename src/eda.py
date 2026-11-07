@@ -91,3 +91,29 @@ def plot_correlation(df_enc):
     ax.set_title("Pearson correlation matrix (encoded features)")
     _save(fig, "05_correlation.png")
     return corr
+
+
+def plot_pca(df_enc):
+    """2-D PCA projection (Week 02 lecture) to see how separable the classes are."""
+    from sklearn.decomposition import PCA
+    from sklearn.preprocessing import StandardScaler
+    import numpy as np
+
+    X = pd.get_dummies(df_enc.drop(columns=[TARGET, "tenure_band"]), drop_first=True).astype(float)
+    Xs = StandardScaler().fit_transform(X)
+    pca = PCA().fit(Xs)
+    comp = pca.transform(Xs)[:, :2]
+    cum = np.cumsum(pca.explained_variance_ratio_)
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
+    axes[0].plot(range(1, len(cum) + 1), cum, marker="o")
+    axes[0].axhline(0.95, ls="--", color="red")
+    axes[0].set_xlabel("number of components")
+    axes[0].set_ylabel("cumulative explained variance")
+    axes[0].set_title("PCA explained variance")
+    sc = axes[1].scatter(comp[:, 0], comp[:, 1], c=df_enc[TARGET], cmap="coolwarm", s=6, alpha=0.5)
+    axes[1].set_xlabel("PC1")
+    axes[1].set_ylabel("PC2")
+    axes[1].set_title("First two principal components (red = churn)")
+    fig.suptitle("PCA of the encoded feature space", y=1.03)
+    _save(fig, "06_pca.png")
+    return int(np.argmax(cum >= 0.95) + 1), X.shape[1], pca.explained_variance_ratio_[:2].tolist()
