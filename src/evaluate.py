@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+from sklearn.inspection import permutation_importance
 from sklearn.metrics import (accuracy_score, average_precision_score, confusion_matrix,
                              f1_score, precision_recall_curve, precision_score,
                              recall_score, roc_auc_score, roc_curve)
@@ -101,6 +102,7 @@ def plot_tuning_curves(searches: dict, fname: str):
     """Train vs CV F1 for the most important hyper-parameter of each model
     (shows under-fitting / over-fitting as in the Week 02 lecture)."""
     fig, axes = plt.subplots(1, 3, figsize=(17, 4.3))
+    # KNN: k (best other params held fixed)
     for ax, (name, key, fixed_keys) in zip(axes, [
             ("KNN", "param_clf__n_neighbors", ["param_clf__weights", "param_clf__p", "param_pca"]),
             ("LogisticRegression", "param_clf__C", ["param_clf__penalty"]),
@@ -115,6 +117,7 @@ def plot_tuning_curves(searches: dict, fname: str):
             mask &= cv[k].map(_label) == _label(best[k])
         sub = cv[mask].copy()
         sub["x"] = sub[key].map(_label)
+        # numeric order; None (= unlimited depth) goes last
         sub["order"] = sub[key].map(lambda v: 1e9 if _label(v) == "None" else float(v))
         sub = sub.sort_values("order")
         ax.plot(sub["x"], sub["mean_train_score"], marker="o", label="train F1")
@@ -140,7 +143,6 @@ def lr_coefficients(lr_pipe) -> pd.DataFrame:
 
 
 def plot_feature_importance(rf_pipe, lr_pipe, X_test, y_test, fname: str):
-    from sklearn.inspection import permutation_importance
     perm = permutation_importance(rf_pipe, X_test, y_test, scoring="roc_auc",
                                   n_repeats=10, random_state=RANDOM_STATE, n_jobs=-1)
     perm_df = (pd.DataFrame({"feature": X_test.columns, "importance": perm.importances_mean,
@@ -161,3 +163,24 @@ def plot_feature_importance(rf_pipe, lr_pipe, X_test, y_test, fname: str):
     fig.savefig(FIG_DIR / fname, dpi=150, bbox_inches="tight")
     plt.close(fig)
     return perm_df, coef_df
+
+
+def fairness_audit(model, X_test, y_test, group_cols=("gender", "SeniorCitizen")) -> pd.DataFrame:
+    """Group-wise error rates. Large gaps would indicate disparate impact."""
+    pred = pd.Series(model.predict(X_test), index=X_test.index)
+    rows = []
+    labels = {"gender": {0: "Male", 1: "Female"}, "SeniorCitizen": {0: "Non-senior", 1: "Senior"}}
+    for g in group_cols:
+        for val in sorted(X_test[g].unique()):
+            idx = X_test[g] == val
+            yt, yp = y_test[idx], pred[idx]
+            tn, fp, fn, tp = confusion_matrix(yt, yp, labels=[0, 1]).ravel()
+            rows.append({
+                "attribute": g, "group": labels[g][val], "n": int(idx.sum()),
+                "actual_churn_rate": yt.mean(), "predicted_churn_rate": yp.mean(),
+                "recall_TPR": tp / (tp + fn) if tp + fn else np.nan,
+                "FPR": fp / (fp + tn) if fp + tn else np.nan,
+                "precision": tp / (tp + fp) if tp + fp else np.nan,
+                "f1": f1_score(yt, yp, zero_division=0),
+            })
+    return pd.DataFrame(rows)
