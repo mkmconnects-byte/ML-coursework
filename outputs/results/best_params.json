@@ -1,0 +1,25 @@
+{
+  "KNN": {
+    "clf__n_neighbors": "27",
+    "clf__p": "1",
+    "clf__weights": "uniform",
+    "pca": "passthrough",
+    "n_candidates": 104,
+    "search_seconds": 81.3
+  },
+  "LogisticRegression": {
+    "clf__C": "0.5",
+    "clf__penalty": "l2",
+    "clf__solver": "liblinear",
+    "n_candidates": 14,
+    "search_seconds": 6.5
+  },
+  "RandomForest": {
+    "clf__max_depth": "6",
+    "clf__max_features": "sqrt",
+    "clf__min_samples_leaf": "5",
+    "clf__n_estimators": "400",
+    "n_candidates": 48,
+    "search_seconds": 222.2
+  }
+}
