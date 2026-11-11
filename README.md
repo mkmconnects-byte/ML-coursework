@@ -19,3 +19,35 @@ Binary classification of customer churn on the IBM / Kaggle **Telco Customer Chu
 | Random Forest (400 trees, depth 6) | 0.561 | 0.687 | 0.618 | 0.838 |
 
 Logistic Regression is recommended (best recall and ROC-AUC, same F1 as RF, interpretable).
+
+### Project structure
+```
+coursework/
+├── data/Telco-Customer-Churn.csv        raw dataset
+├── src/
+│   ├── config.py                        paths, column groups, constants
+│   ├── data_prep.py                     cleaning, feature engineering, preprocessing
+│   ├── eda.py                           Task 1 – EDA figures + statistics
+│   ├── models.py                        pipelines + hyper-parameter grids
+│   ├── evaluate.py                      metrics, plots, explainability, fairness audit
+│   └── main.py                          runs everything end to end
+├── notebooks/Telco_Churn_Classification.ipynb   step-by-step walkthrough with outputs
+├── outputs/
+│   ├── figures/                         all charts used in the report
+│   └── results/                         csv / json results
+├── report/CM2604_Coursework_Report.docx final report (code in Appendix B)
+└── requirements.txt
+```
+
+### How to run
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # Windows  (source .venv/bin/activate on macOS/Linux)
+pip install -r requirements.txt
+python src/main.py              # ~6 minutes, regenerates outputs/
+jupyter notebook notebooks/Telco_Churn_Classification.ipynb
+```
+
+### Dataset
+BlastChar (2018) *Telco Customer Churn*, Kaggle – https://www.kaggle.com/datasets/blastchar/telco-customer-churn
+(original IBM sample data).
