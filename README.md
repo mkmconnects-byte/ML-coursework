@@ -18,7 +18,7 @@ Binary classification of customer churn on the IBM / Kaggle **Telco Customer Chu
 | Logistic Regression (C = 0.5, L2) | 0.498 | 0.797 | 0.613 | 0.840 |
 | Random Forest (400 trees, depth 6) | 0.561 | 0.687 | 0.618 | 0.838 |
 
-Logistic Regression is recommended (best recall and ROC-AUC, same F1 as RF, interpretable).
+Logistic Regression is recommended (best ROC-AUC, recall 0.797 close to KNN's 0.799 with better precision, F1 close to RF, interpretable).
 
 ### Project structure
 ```
